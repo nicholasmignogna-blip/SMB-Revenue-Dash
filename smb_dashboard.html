@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMB Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #F8F8FA;
+        }
+        header {
+            background-color: #000000;
+            color: #FFFFFF;
+            padding: 20px;
+            text-align: center;
+        }
+        header h1 {
+            font-size: 28px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 12px 20px;
+            border: none;
+            background-color: #FFFFFF;
+            color: #000000;
+            cursor: pointer;
+            font-size: 14px;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+        }
+        .tab-btn.active {
+            background-color: #C20075;
+            color: #FFFFFF;
+        }
+        .tab-btn:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .kpi-strip {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .kpi-card {
+            flex: 1;
+            min-width: 150px;
+            background: white;
+            padding: 15px;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .kpi-label {
+            font-size: 12px;
+            color: #6E6E73;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .kpi-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #000000;
+        }
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .chart-container h3 {
+            margin-bottom: 15px;
+            color: #000000;
+            font-size: 16px;
+        }
+        canvas {
+            max-height: 260px;
+        }
+        .table-container {
+            background: white;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background-color: #000000;
+            padding: 12px;
+            text-align: left;
+            font-size: 12px;
+            font-weight: bold;
+            color: #FFFFFF;
+            border-bottom: 1px solid #000000;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            font-size: 13px;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        tr:hover {
+            background-color: #F8F8FA;
+        }
+        .variance {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .variance.positive {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .variance.negative {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .edit-data-btn {
+            background-color: #C20075;
+            color: #FFFFFF;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        .edit-data-btn:hover {
+            background-color: #480029;
+        }
+        .sidebar {
+            position: fixed;
+            right: -400px;
+            top: 0;
+            width: 400px;
+            height: 100vh;
+            background: white;
+            box-shadow: -2px 0 8px rgba(0,0,0,0.1);
+            z-index: 1000;
+            overflow-y: auto;
+            transition: right 0.3s;
+        }
+        .sidebar.open {
+            right: 0;
+        }
+        .sidebar-header {
+            background-color: #000000;
+            color: #FFFFFF;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .sidebar-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .sidebar-content {
+            padding: 20px;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .input-group label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: bold;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .sidebar-button {
+            width: 100%;
+            padding: 12px;
+            background-color: #C20075;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+        .sidebar-button:hover {
+            background-color: #480029;
+        }
+        .filter-bar {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .filter-group {
+            display: flex;
+            gap: 8px;
+        }
+        .filter-btn {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            color: #333;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        .filter-btn.active {
+            background-color: #C20075;
+            color: white;
+            border-color: #C20075;
+        }
+        .filter-btn:hover {
+            border-color: #C20075;
+        }
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 15px;
+            padding: 15px 0;
+        }
+        .pagination button {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .pagination button.active {
+            background-color: #C20075;
+            color: white;
+            border-color: #C20075;
+        }
+        .pagination button:hover {
+            border-color: #C20075;
+        }
+        .footnote-bar {
+            background: #F8F8FA;
+            border-left: 3px solid #C20075;
+            padding: 8px 14px;
+            font-size: 12px;
+            color: #6E6E73;
+            margin-bottom: 20px;
+            border-radius: 0 4px 4px 0;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>SMB Dashboard</h1>
+    </header>
+
+    <div class="container">
+        <div class="tab-buttons">
+            <button class="tab-btn active" onclick="switchTab('revenue')">📊 Revenue Summary</button>
+            <!-- HIDDEN TABS — restore by removing style="display:none" from these two buttons and their tab-content divs below -->
+            <button class="tab-btn" onclick="switchTab('gp')" style="display:none">📈 Gross Profit</button>
+            <button class="tab-btn" onclick="switchTab('ebitda')" style="display:none">💰 Adj. EBITDA</button>
+        </div>
+
+        <!-- Revenue Summary Tab -->
+        <div id="tab-revenue" class="tab-content active">
+            <button class="edit-data-btn" onclick="openSidebar()">Edit Data</button>
+            <div class="footnote-bar">* Mar 2026 figures represent March 1–15 actuals × 2 (on-track full-month projection)</div>
+            <div class="kpi-strip" id="revenue-kpi"></div>
+            <div class="chart-container">
+                <h3>Total Revenue</h3>
+                <canvas id="chart-total-rev"></canvas>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Combined Total</th>
+                            <th>Current Mo.</th>
+                            <th>Prior Mo.</th>
+                            <th>MoM Δ$</th>
+                            <th>MoM Δ%</th>
+                            <th>Prior Year</th>
+                            <th>YoY Δ%</th>
+                            <th>OP Plan</th>
+                            <th>Target Plan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="combined-revenue-tbody"></tbody>
+                </table>
+            </div>
+            <div class="chart-container">
+                <h3>SaaS Revenue by Product</h3>
+                <div id="saas-plan-badges" style="display:flex;gap:20px;margin-bottom:12px;font-size:13px;align-items:center;flex-wrap:wrap;"></div>
+                <canvas id="chart-saas-revenue"></canvas>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Segment</th>
+                            <th>Current Mo.</th>
+                            <th>Prior Mo.</th>
+                            <th>MoM Δ$</th>
+                            <th>MoM Δ%</th>
+                            <th>Prior Year</th>
+                            <th>YoY Δ%</th>
+                        </tr>
+                    </thead>
+                    <tbody id="saas-revenue-tbody"></tbody>
+                </table>
+            </div>
+            <div class="chart-container">
+                <h3>Network Revenue by Segment</h3>
+                <canvas id="chart-network-revenue"></canvas>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Segment</th>
+                            <th>Current Mo.</th>
+                            <th>Prior Mo.</th>
+                            <th>MoM Δ$</th>
+                            <th>MoM Δ%</th>
+                            <th>Prior Year</th>
+                            <th>YoY Δ%</th>
+                            <th>OP Plan</th>
+                            <th>Target Plan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="network-revenue-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Gross Profit Tab — HIDDEN (restore by removing style="display:none") -->
+        <div id="tab-gp" class="tab-content" style="display:none !important">
+            <div class="kpi-strip" id="gp-kpi"></div>
+            <div class="chart-container">
+                <h3>Gross Profit — SaaS &amp; Network</h3>
+                <canvas id="chart-gp"></canvas>
+            </div>
+            <div class="table-container">
+                <table id="gp-bridge-table">
+                    <thead>
+                        <tr>
+                            <th style="width:38%">Line Item</th>
+                            <th style="text-align:right">Feb 2026</th>
+                            <th style="text-align:right">Jan 2026</th>
+                            <th style="text-align:right">Mar 2025</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gp-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Adj. EBITDA Tab — HIDDEN (restore by removing style="display:none") -->
+        <div id="tab-ebitda" class="tab-content" style="display:none !important">
+            <button class="edit-data-btn" onclick="openSidebar()">Edit Data</button>
+            <div class="kpi-strip" id="ebitda-kpi"></div>
+            <div class="chart-container">
+                <h3>Adj. EBITDA by Segment</h3>
+                <canvas id="chart-ebitda"></canvas>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Segment</th>
+                            <th>Current Mo.</th>
+                            <th>Prior Mo.</th>
+                            <th>MoM Δ$</th>
+                            <th>MoM Δ%</th>
+                            <th>Prior Year</th>
+                            <th>YoY Δ%</th>
+                            <th>OP Plan</th>
+                            <th>vs Plan%</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ebitda-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    <script>
+        const DATA = {
+            // cur = Mar 2026 actuals (Mar 1–15 × 2)  |  prm = Feb 2026  |  pry = Feb 2025  |  jan = Jan 2026 (stored)
+            monthLabel: 'Mar 2026 (on track for)*',
+            priorLabel: 'Feb 2026',
+            yearLabel:  'Mar 2025',
+            opPlanTotal:     8647647,
+            targetPlanTotal: 9446755,
+            saas: {
+                starter: { cur: 1310028, prm: 1285503, pry:  952924, plan: 0, jan: 1478754 },
+                growth:  { cur:  588000, prm:  569741, pry:  358777, plan: 0, jan:  658895 },
+                premier: { cur:  204779, prm:  197045, pry:  145639, plan: 0, jan:  210996 },
+                smb:     { cur:       0, prm:       0, pry:       0, plan: 0, jan:       0 }
+            },
+            net: {
+                shopThanks: { cur: 2585535, prm: 2268341, pry: 1355654, plan: 2347079, target: 2290793, jan: 2434479 },
+                offThxMig:  { cur: 4245809, prm: 4037222, pry: 5012918, plan: 3905891, target: 4348327, jan: 4495294 },
+                offThxHG:   { cur:       0, prm:       0, pry:       0, plan: 0,       target: 0,       jan:       0 },
+                shopPay:    { cur:     384, prm:     285, pry:    2121, plan: 124637,  target: 0,       jan:   31183 },
+                offPayMig:  { cur:  233668, prm:  127983, pry:  234628, plan: 252912,  target: 304868,  jan:  223180 },
+                offPayHG:   { cur:       0, prm:       0, pry:       0, plan: 0,       target: 0,       jan:       0 },
+                smbNet:     { cur:       0, prm:       0, pry:       0, plan: 0,       target: 0,       jan:       0 }
+            },
+            gp: {
+                saas: {
+                    grossRev:    { cur: 2052289, prm: 2348645, pry: 1297164 },
+                    incentives:  { cur:   41142, prm:   23772, pry:   29004 },
+                    shopifyFees: { cur:  369114, prm:  367427, pry:  229476 },
+                    hosting:     { cur:   25711, prm:   31566, pry:   16676 },
+                    gp:          { cur: 1616322, prm: 1925880, pry: 1022008 }
+                },
+                net: {
+                    grossRev:    { cur: 6433831, prm: 7184136, pry: 5556178 },
+                    revShare:    { cur: 3144535, prm: 3529207, pry: 2729473 },
+                    commissions: { cur:   37857, prm:   74160, pry:   43961 },
+                    gp:          { cur: 3251439, prm: 3580769, pry: 2782744 }
+                }
+            },
+            opex: {
+                sm:      { cur: 0, prm: 0, pry: 0, plan: 0 },
+                rd:      { cur: 0, prm: 0, pry: 0, plan: 0 },
+                ga:      { cur: 0, prm: 0, pry: 0, plan: 0 },
+                other:   { cur: 0, prm: 0, pry: 0, plan: 0 },
+                sbc:     { cur: 0, prm: 0, pry: 0, plan: 0 },
+                da:      { cur: 0, prm: 0, pry: 0, plan: 0 },
+                oneTime: { cur: 0, prm: 0, pry: 0, plan: 0 }
+            }
+        };
+
+        let charts = {};
+        // ── Shared plugin: draw totals above stacked bars ─────────────────
+        const stackedTotalsPlugin = {
+            id: 'stackedTotals',
+            afterDatasetsDraw(chart) {
+                const ctx = chart.ctx;
+                const barDatasets = chart.data.datasets.filter(ds => !ds.showLine && ds.type !== 'line' && ds.type !== 'scatter');
+                if (!barDatasets.length) return;
+                const nPoints = chart.data.labels.length;
+                for (let i = 0; i < nPoints; i++) {
+                    let total = 0;
+                    let topY = Infinity;
+                    let barX = null;
+                    chart.data.datasets.forEach((ds, di) => {
+                        if (ds.showLine || ds.type === 'line' || ds.type === 'scatter') return;
+                        const meta = chart.getDatasetMeta(di);
+                        if (!meta.data[i]) return;
+                        const v = ds.data[i];
+                        if (v && !isNaN(v)) {
+                            total += v;
+                            topY = Math.min(topY, meta.data[i].y);
+                            barX = meta.data[i].x;
+                        }
+                    });
+                    if (total > 0 && barX !== null && topY !== Infinity) {
+                        const label = '$' + (total / 1000).toLocaleString('en-US', {maximumFractionDigits: 0}) + 'k';
+                        ctx.save();
+                        ctx.font = 'bold 11px Arial';
+                        ctx.fillStyle = '#000000';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(label, barX, topY - 6);
+                        ctx.restore();
+                    }
+                }
+            }
+        };
+
+
+        // ── Factory: creates a plan-lines plugin for any OP/Target values ──────────
+        // opVal/tgtVal  → drawn on bar 0 (Mar 2026, current month)
+        // opFebVal/tgtFebVal → drawn on bar 1 (Feb 2026, prior month)
+        function createPlanLinesPlugin(opVal, tgtVal, opFebVal, tgtFebVal) {
+            return {
+                id: 'planLines',
+                afterDatasetsDraw(chart) {
+                    const ctx = chart.ctx;
+                    const yScale = chart.scales.y;
+                    if (!yScale) return;
+
+                    // Helper: find bar element at a given data index
+                    function getBarEl(idx) {
+                        for (let di = 0; di < chart.data.datasets.length; di++) {
+                            const ds = chart.data.datasets[di];
+                            if (!ds.type || ds.type === 'bar') {
+                                const meta = chart.getDatasetMeta(di);
+                                if (meta.data && meta.data[idx]) return meta.data[idx];
+                            }
+                        }
+                        return null;
+                    }
+
+                    // Helper: draw a dashed reference line spanning the bar at a given data index
+                    function drawLine(barIdx, value, label, color, yOffset) {
+                        const el = getBarEl(barIdx);
+                        if (!el) return;
+                        const bX = el.x;
+                        const hw = el.width / 2;
+                        const yPixel = yScale.getPixelForValue(value);
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.setLineDash([5, 3]);
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 1.5;
+                        ctx.moveTo(bX - hw, yPixel);
+                        ctx.lineTo(bX + hw, yPixel);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        ctx.font = 'bold 10px Arial';
+                        ctx.fillStyle = color;
+                        ctx.textAlign = 'left';
+                        ctx.fillText(label, bX + hw + 5, yPixel + (yOffset || 4));
+                        ctx.restore();
+                    }
+
+                    // Bar 0 — Mar 2026: Target up, OP Plan down
+                    drawLine(0, tgtVal, 'Target: $'  + Math.round(tgtVal/1000).toLocaleString('en-US') + 'k', '#C20075', -3);
+                    drawLine(0, opVal,  'OP Plan: $' + Math.round(opVal/1000).toLocaleString('en-US')  + 'k', '#000000', 11);
+
+                    // Bar 1 — Feb 2026: Target up, OP Plan down
+                    if (tgtFebVal) drawLine(1, tgtFebVal, 'Target: $'  + Math.round(tgtFebVal/1000).toLocaleString('en-US') + 'k', '#C20075', -3);
+                    if (opFebVal)  drawLine(1, opFebVal,  'OP Plan: $' + Math.round(opFebVal/1000).toLocaleString('en-US')  + 'k', '#000000', 11);
+                }
+            };
+        }
+
+        const itemsPerPage = 20;
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById('tab-' + tabName).classList.add('active');
+            event.target.classList.add('active');
+            if (tabName === 'revenue') renderRevenue();
+            else if (tabName === 'gp') renderGP();
+            else if (tabName === 'ebitda') renderEBITDA();
+        }
+
+        function openSidebar() {
+            document.getElementById('sidebar').classList.add('open');
+            populateSidebarInputs();
+        }
+
+        function closeSidebar() {
+            document.getElementById('sidebar').classList.remove('open');
+        }
+
+        function populateSidebarInputs() {
+            document.getElementById('input-month-label').value = DATA.monthLabel;
+            document.getElementById('input-prior-label').value = DATA.priorLabel;
+            document.getElementById('input-year-label').value = DATA.yearLabel;
+
+            let saasHtml = '';
+            for (let segment in DATA.saas) {
+                saasHtml += `
+                    <div style="border: 1px solid #eee; padding: 10px; margin-bottom: 10px; border-radius: 4px;">
+                        <strong style="text-transform: capitalize;">` + segment + `</strong><br>
+                        <div class="input-group"><label>Current</label><input type="number" id="saas-` + segment + `-cur" value="` + DATA.saas[segment].cur + `" step="0.01"></div>
+                        <div class="input-group"><label>Prior</label><input type="number" id="saas-` + segment + `-prm" value="` + DATA.saas[segment].prm + `" step="0.01"></div>
+                        <div class="input-group"><label>Prior Year</label><input type="number" id="saas-` + segment + `-pry" value="` + DATA.saas[segment].pry + `" step="0.01"></div>
+                        <div class="input-group"><label>Plan</label><input type="number" id="saas-` + segment + `-plan" value="` + DATA.saas[segment].plan + `" step="0.01"></div>
+                    </div>
+                `;
+            }
+            document.getElementById('saas-inputs').innerHTML = saasHtml;
+
+            let netHtml = '';
+            const netLabels = {
+                shopPay: 'Shop Pay',
+                shopThanks: 'Shop Thanks',
+                offPayMig: 'Off-Shopify Pay (Migrated)',
+                offPayHG: 'Off-Shopify Pay (HG)',
+                offThxMig: 'Off-Shopify Thanks (Migrated)',
+                offThxHG: 'Off-Shopify Thanks (HG)',
+                smbNet: 'SMB Network'
+            };
+            for (let segment in DATA.net) {
+                netHtml += `
+                    <div style="border: 1px solid #eee; padding: 10px; margin-bottom: 10px; border-radius: 4px;">
+                        <strong>` + netLabels[segment] + `</strong><br>
+                        <div class="input-group"><label>Current</label><input type="number" id="net-` + segment + `-cur" value="` + DATA.net[segment].cur + `" step="0.01"></div>
+                        <div class="input-group"><label>Prior</label><input type="number" id="net-` + segment + `-prm" value="` + DATA.net[segment].prm + `" step="0.01"></div>
+                        <div class="input-group"><label>Prior Year</label><input type="number" id="net-` + segment + `-pry" value="` + DATA.net[segment].pry + `" step="0.01"></div>
+                        <div class="input-group"><label>Plan</label><input type="number" id="net-` + segment + `-plan" value="` + DATA.net[segment].plan + `" step="0.01"></div>
+                    </div>
+                `;
+            }
+            document.getElementById('network-inputs').innerHTML = netHtml;
+
+            document.getElementById('gp-inputs').innerHTML = '<p style="color:#888;font-style:italic;font-size:13px">GP is calculated automatically from revenue &amp; cost data — no manual entry needed.</p>';
+
+            let opexHtml = '';
+            const opexLabels = {
+                sm: 'Sales & Marketing',
+                rd: 'R&D',
+                ga: 'G&A',
+                other: 'Other',
+                sbc: 'Stock-Based Comp',
+                da: 'D&A',
+                oneTime: 'One-Time'
+            };
+            for (let segment in DATA.opex) {
+                opexHtml += `
+                    <div style="border: 1px solid #eee; padding: 10px; margin-bottom: 10px; border-radius: 4px;">
+                        <strong>` + opexLabels[segment] + `</strong><br>
+                        <div class="input-group"><label>Current</label><input type="number" id="opex-` + segment + `-cur" value="` + DATA.opex[segment].cur + `" step="0.01"></div>
+                        <div class="input-group"><label>Prior</label><input type="number" id="opex-` + segment + `-prm" value="` + DATA.opex[segment].prm + `" step="0.01"></div>
+                        <div class="input-group"><label>Prior Year</label><input type="number" id="opex-` + segment + `-pry" value="` + DATA.opex[segment].pry + `" step="0.01"></div>
+                        <div class="input-group"><label>Plan</label><input type="number" id="opex-` + segment + `-plan" value="` + DATA.opex[segment].plan + `" step="0.01"></div>
+                    </div>
+                `;
+            }
+            document.getElementById('opex-inputs').innerHTML = opexHtml;
+        }
+
+        function applyAndRefresh() {
+            DATA.monthLabel = document.getElementById('input-month-label').value;
+            DATA.priorLabel = document.getElementById('input-prior-label').value;
+            DATA.yearLabel = document.getElementById('input-year-label').value;
+
+            for (let segment in DATA.saas) {
+                DATA.saas[segment].cur = parseFloat(document.getElementById('saas-' + segment + '-cur').value) || 0;
+                DATA.saas[segment].prm = parseFloat(document.getElementById('saas-' + segment + '-prm').value) || 0;
+                DATA.saas[segment].pry = parseFloat(document.getElementById('saas-' + segment + '-pry').value) || 0;
+                DATA.saas[segment].plan = parseFloat(document.getElementById('saas-' + segment + '-plan').value) || 0;
+            }
+
+            for (let segment in DATA.net) {
+                DATA.net[segment].cur = parseFloat(document.getElementById('net-' + segment + '-cur').value) || 0;
+                DATA.net[segment].prm = parseFloat(document.getElementById('net-' + segment + '-prm').value) || 0;
+                DATA.net[segment].pry = parseFloat(document.getElementById('net-' + segment + '-pry').value) || 0;
+                DATA.net[segment].plan = parseFloat(document.getElementById('net-' + segment + '-plan').value) || 0;
+            }
+
+            for (let segment in DATA.gp) {
+                DATA.gp[segment].cur = parseFloat(document.getElementById('gp-' + segment + '-cur').value) || 0;
+                DATA.gp[segment].prm = parseFloat(document.getElementById('gp-' + segment + '-prm').value) || 0;
+                DATA.gp[segment].pry = parseFloat(document.getElementById('gp-' + segment + '-pry').value) || 0;
+                DATA.gp[segment].plan = parseFloat(document.getElementById('gp-' + segment + '-plan').value) || 0;
+            }
+
+            for (let segment in DATA.opex) {
+                DATA.opex[segment].cur = parseFloat(document.getElementById('opex-' + segment + '-cur').value) || 0;
+                DATA.opex[segment].prm = parseFloat(document.getElementById('opex-' + segment + '-prm').value) || 0;
+                DATA.opex[segment].pry = parseFloat(document.getElementById('opex-' + segment + '-pry').value) || 0;
+                DATA.opex[segment].plan = parseFloat(document.getElementById('opex-' + segment + '-plan').value) || 0;
+            }
+
+            closeSidebar();
+            render();
+        }
+
+        function destroyChart(id) {
+            if (charts[id]) {
+                charts[id].destroy();
+                delete charts[id];
+            }
+        }
+
+        function formatCurrency(val) {
+            const n = (val / 1000);
+            return '$' + n.toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + 'k';
+        }
+
+        function formatNumber(val) {
+            return (val || 0).toFixed(0);
+        }
+
+        function getVarianceBadge(val) {
+            const isPositive = val >= 0;
+            const className = isPositive ? 'positive' : 'negative';
+            const sign = isPositive ? '+' : '';
+            return '<span class="variance ' + className + '">' + sign + val.toFixed(1) + '%</span>';
+        }
+
+        function renderRevenue() {
+            const saasTotal = Object.values(DATA.saas).reduce((s, seg) => s + seg.cur, 0);
+            const netTotal = Object.values(DATA.net).reduce((s, seg) => s + seg.cur, 0);
+            const totalRev = saasTotal + netTotal;
+
+            const vsOP     = DATA.opPlanTotal     ? ((totalRev / DATA.opPlanTotal)     * 100) : 0;
+            const vsTgt    = DATA.targetPlanTotal  ? ((totalRev / DATA.targetPlanTotal)  * 100) : 0;
+            const opBadge  = '<span class="variance ' + (vsOP  >= 100 ? 'positive' : 'negative') + '">' + vsOP.toFixed(1)  + '% of OP</span>';
+            const tgtBadge = '<span class="variance ' + (vsTgt >= 100 ? 'positive' : 'negative') + '">' + vsTgt.toFixed(1) + '% of Target</span>';
+            let kpiHtml = '<div class="kpi-card"><div class="kpi-label">SaaS Revenue</div><div class="kpi-value">' + formatCurrency(saasTotal) + '</div></div>';
+            kpiHtml += '<div class="kpi-card"><div class="kpi-label">Network Revenue</div><div class="kpi-value">' + formatCurrency(netTotal) + '</div></div>';
+            kpiHtml += '<div class="kpi-card"><div class="kpi-label">Total Revenue</div><div class="kpi-value">' + formatCurrency(totalRev) + '</div><div style="margin-top:6px;display:flex;justify-content:center;gap:6px">' + opBadge + tgtBadge + '</div></div>';
+            document.getElementById('revenue-kpi').innerHTML = kpiHtml;
+
+            // ── Total Revenue chart (OP & Target Plan shown as annotation lines) ─
+            destroyChart('chart-total-rev');
+            const totalCurRev = saasTotal + netTotal;
+            const totalPrmRev = Object.values(DATA.saas).reduce((s,g)=>s+g.prm,0) + Object.values(DATA.net).reduce((s,g)=>s+g.prm,0);
+            const totalPryRev = Object.values(DATA.saas).reduce((s,g)=>s+g.pry,0) + Object.values(DATA.net).reduce((s,g)=>s+g.pry,0);
+            const saasPrmRev  = Object.values(DATA.saas).reduce((s,g)=>s+g.prm,0);
+            const saasPryRev  = Object.values(DATA.saas).reduce((s,g)=>s+g.pry,0);
+            const netPrmRev   = Object.values(DATA.net).reduce((s,g)=>s+g.prm,0);
+            const netPryRev   = Object.values(DATA.net).reduce((s,g)=>s+g.pry,0);
+            try {
+                charts['chart-total-rev'] = new Chart(document.getElementById('chart-total-rev'), {
+                    type: 'bar',
+                    data: {
+                        labels: [DATA.monthLabel, DATA.priorLabel, DATA.yearLabel],
+                        datasets: [
+                            { label: 'SaaS',    data: [saasTotal, saasPrmRev, saasPryRev],  backgroundColor: '#C20075', stack: 'rev' },
+                            { label: 'Network', data: [netTotal,  netPrmRev,  netPryRev],   backgroundColor: '#480029', stack: 'rev' }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { display: true, position: 'bottom' } },
+                        scales: {
+                            x: { stacked: true },
+                            y: { stacked: true, beginAtZero: true,
+                                 max: Math.ceil(Math.max(totalCurRev, totalPrmRev, totalPryRev, DATA.targetPlanTotal) * 1.22 / 1000000) * 1000000,
+                                 ticks: { callback: v => '$' + (v/1000).toLocaleString('en-US', {maximumFractionDigits: 0}) + 'k' } }
+                        }
+                    },
+                plugins: [stackedTotalsPlugin, createPlanLinesPlugin(DATA.opPlanTotal, DATA.targetPlanTotal, 8007427, 8746190)]
+                });
+            } catch(e) { console.log('Chart.js not ready for total rev chart'); }
+
+            // ── Segment plan/target sums for SaaS and Network chart lines ──
+            const netSegsForPlan = [DATA.net.shopThanks, DATA.net.offThxMig, DATA.net.shopPay, DATA.net.offPayMig];
+            const netPlanSum   = netSegsForPlan.reduce((s,g) => s + g.plan,   0);
+            const netTargetSum = netSegsForPlan.reduce((s,g) => s + g.target, 0);
+            const saasPlanSum   = DATA.opPlanTotal    - netPlanSum;
+            const saasTargetSum = DATA.targetPlanTotal - netTargetSum;
+
+            // ── SaaS actuals vs plan badges ──
+            const saasCurActual = DATA.saas.starter.cur + DATA.saas.growth.cur + DATA.saas.premier.cur;
+            const saasVsOP  = saasPlanSum   ? (saasCurActual / saasPlanSum   * 100) : 0;
+            const saasVsTgt = saasTargetSum ? (saasCurActual / saasTargetSum * 100) : 0;
+            document.getElementById('saas-plan-badges').innerHTML =
+                '<span style="color:#6E6E73;font-weight:600">Mar \'26 Actuals: <strong style="color:#000">' + formatCurrency(saasCurActual) + '</strong></span>' +
+                '<span style="color:#6E6E73">vs OP Plan <span style="color:#000;font-weight:600">(' + formatCurrency(saasPlanSum) + ')</span>: <span class="variance ' + (saasVsOP  >= 100 ? 'positive' : 'negative') + '">' + saasVsOP.toFixed(1)  + '%</span></span>' +
+                '<span style="color:#6E6E73">vs Target <span style="color:#000;font-weight:600">(' + formatCurrency(saasTargetSum) + ')</span>: <span class="variance ' + (saasVsTgt >= 100 ? 'positive' : 'negative') + '">' + saasVsTgt.toFixed(1) + '%</span></span>';
+
+            destroyChart('chart-saas');
+            const saasLabels = ['Starter', 'Growth', 'Premier'];
+            const saasCurrentData = [DATA.saas.starter.cur, DATA.saas.growth.cur, DATA.saas.premier.cur];
+            const saasPriorData = [DATA.saas.starter.prm, DATA.saas.growth.prm, DATA.saas.premier.prm];
+            const saasYearData = [DATA.saas.starter.pry, DATA.saas.growth.pry, DATA.saas.premier.pry];
+
+            try {
+                charts['chart-saas'] = new Chart(document.getElementById('chart-saas-revenue'), {
+                    type: 'bar',
+                    data: {
+                        labels: [DATA.monthLabel, DATA.priorLabel, DATA.yearLabel],
+                        datasets: [
+                            { label: 'Starter', data: [saasCurrentData[0], saasPriorData[0], saasYearData[0]], backgroundColor: '#C20075' },
+                            { label: 'Growth', data: [saasCurrentData[1], saasPriorData[1], saasYearData[1]], backgroundColor: '#480029' },
+                            { label: 'Premier', data: [saasCurrentData[2], saasPriorData[2], saasYearData[2]], backgroundColor: '#6E6E73' },
+                            // SMB placeholder removed
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: true, position: 'bottom' } },
+                        scales: {
+                            x: { stacked: true },
+                            y: { stacked: true, beginAtZero: true,
+                                 max: Math.ceil(Math.max(
+                                     DATA.saas.starter.cur + DATA.saas.growth.cur + DATA.saas.premier.cur,
+                                     DATA.saas.starter.prm + DATA.saas.growth.prm + DATA.saas.premier.prm,
+                                     DATA.saas.starter.pry + DATA.saas.growth.pry + DATA.saas.premier.pry,
+                                     saasTargetSum
+                                 ) * 1.22 / 100000) * 100000,
+                                 ticks: { callback: v => '$' + (v/1000).toLocaleString('en-US', {maximumFractionDigits: 0}) + 'k' } }
+                        }
+                    },
+                plugins: [stackedTotalsPlugin, createPlanLinesPlugin(saasPlanSum, saasTargetSum, 1995697, 2548825)]
+                });
+            } catch(e) {
+                console.log('Chart.js not ready for SaaS chart');
+            }
+
+            const saasSegRows = [
+                { key: 'starter', name: 'Starter' },
+                { key: 'growth',  name: 'Growth'  },
+                { key: 'premier', name: 'Premier' }
+            ];
+            let saasTableHtml = '';
+            saasSegRows.forEach(item => {
+                const s = DATA.saas[item.key];
+                const momDelta = s.cur - s.prm;
+                const momDeltaPct = s.prm ? ((momDelta / s.prm) * 100) : 0;
+                const yoyDeltaPct = s.pry ? (((s.cur - s.pry) / s.pry) * 100) : 0;
+                saasTableHtml += '<tr><td>' + item.name + '</td><td>' + formatCurrency(s.cur) + '</td><td>' + formatCurrency(s.prm) + '</td><td>' + formatCurrency(momDelta) + '</td><td>' + getVarianceBadge(momDeltaPct) + '</td><td>' + formatCurrency(s.pry) + '</td><td>' + getVarianceBadge(yoyDeltaPct) + '</td></tr>';
+            });
+            // Total SaaS row
+            const tsCur = saasSegRows.reduce((s,r)=>s+DATA.saas[r.key].cur,0);
+            const tsPrm = saasSegRows.reduce((s,r)=>s+DATA.saas[r.key].prm,0);
+            const tsPry = saasSegRows.reduce((s,r)=>s+DATA.saas[r.key].pry,0);
+            const tsMomD = tsCur - tsPrm; const tsMomPct = tsPrm ? (tsMomD/tsPrm*100) : 0;
+            const tsYoyPct = tsPry ? ((tsCur-tsPry)/tsPry*100) : 0;
+            saasTableHtml += '<tr style="border-top:2px solid #000;font-weight:700;background:#F8F8FA"><td>Total SaaS</td><td>' + formatCurrency(tsCur) + '</td><td>' + formatCurrency(tsPrm) + '</td><td>' + formatCurrency(tsMomD) + '</td><td>' + getVarianceBadge(tsMomPct) + '</td><td>' + formatCurrency(tsPry) + '</td><td>' + getVarianceBadge(tsYoyPct) + '</td></tr>';
+            document.getElementById('saas-revenue-tbody').innerHTML = saasTableHtml;
+
+            destroyChart('chart-network');
+            // 4 clean network segments (Shopify Thanks | Off-Shop Thanks | Shopify Pay+ | Off-Shop Pay+)
+            const netSegments = ['Shop Thanks', 'Off-Shop Thanks', 'Shop Pay+', 'Off-Shop Pay+'];
+            const netCurData  = [DATA.net.shopThanks.cur, DATA.net.offThxMig.cur, DATA.net.shopPay.cur, DATA.net.offPayMig.cur];
+            const netPrmData  = [DATA.net.shopThanks.prm, DATA.net.offThxMig.prm, DATA.net.shopPay.prm, DATA.net.offPayMig.prm];
+            const netPryData  = [DATA.net.shopThanks.pry, DATA.net.offThxMig.pry, DATA.net.shopPay.pry, DATA.net.offPayMig.pry];
+
+            try {
+                charts['chart-network'] = new Chart(document.getElementById('chart-network-revenue'), {
+                    type: 'bar',
+                    data: {
+                        labels: [DATA.monthLabel, DATA.priorLabel, DATA.yearLabel],
+                        datasets: [
+                            { label: netSegments[0], data: [netCurData[0], netPrmData[0], netPryData[0]], backgroundColor: '#C20075' },
+                            { label: netSegments[1], data: [netCurData[1], netPrmData[1], netPryData[1]], backgroundColor: '#480029' },
+                            { label: netSegments[2], data: [netCurData[2], netPrmData[2], netPryData[2]], backgroundColor: '#6E6E73' },
+                            { label: netSegments[3], data: [netCurData[3], netPrmData[3], netPryData[3]], backgroundColor: '#86868B' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: true, position: 'bottom' } },
+                        scales: {
+                            x: { stacked: true },
+                            y: { stacked: true, beginAtZero: true,
+                                 max: Math.ceil(Math.max(
+                                     DATA.net.shopThanks.cur + DATA.net.offThxMig.cur + DATA.net.shopPay.cur + DATA.net.offPayMig.cur,
+                                     DATA.net.shopThanks.prm + DATA.net.offThxMig.prm + DATA.net.shopPay.prm + DATA.net.offPayMig.prm,
+                                     DATA.net.shopThanks.pry + DATA.net.offThxMig.pry + DATA.net.shopPay.pry + DATA.net.offPayMig.pry,
+                                     netTargetSum
+                                 ) * 1.22 / 1000000) * 1000000,
+                                 ticks: { callback: v => '$' + (v/1000).toLocaleString('en-US', {maximumFractionDigits: 0}) + 'k' } }
+                        }
+                    },
+                plugins: [stackedTotalsPlugin, createPlanLinesPlugin(netPlanSum, netTargetSum, 6011730, 6197365)]
+                });
+            } catch(e) {
+                console.log('Chart.js not ready for Network chart');
+            }
+
+            let netTableHtml = '';
+            const netMap = [
+                { key: 'shopThanks', name: 'Shop Thanks' },
+                { key: 'offThxMig',  name: 'Off-Shop Thanks' },
+                { key: 'shopPay',    name: 'Shop Pay+' },
+                { key: 'offPayMig',  name: 'Off-Shop Pay+' }
+            ];
+            for (let item of netMap) {
+                const s = DATA.net[item.key];
+                const momDelta = s.cur - s.prm;
+                const momDeltaPct = s.prm ? ((momDelta / s.prm) * 100) : 0;
+                const yoyDelta = s.cur - s.pry;
+                const yoyDeltaPct = s.pry ? ((yoyDelta / s.pry) * 100) : 0;
+                const vsOpPct     = s.plan   ? ((s.cur / s.plan)   * 100) : null;
+                const vsTargetPct = s.target ? ((s.cur / s.target) * 100) : null;
+                const opCell     = s.plan   ? formatCurrency(s.plan)   + ' <small>(' + vsOpPct.toFixed(1)     + '%)</small>' : '—';
+                const targetCell = s.target ? formatCurrency(s.target) + ' <small>(' + vsTargetPct.toFixed(1) + '%)</small>' : '—';
+                netTableHtml += '<tr><td>' + item.name + '</td><td>' + formatCurrency(s.cur) + '</td><td>' + formatCurrency(s.prm) + '</td><td>' + formatCurrency(momDelta) + '</td><td>' + getVarianceBadge(momDeltaPct) + '</td><td>' + formatCurrency(s.pry) + '</td><td>' + getVarianceBadge(yoyDeltaPct) + '</td><td>' + opCell + '</td><td>' + targetCell + '</td></tr>';
+            }
+            // Total Network row
+            const netSegs4 = [DATA.net.shopThanks, DATA.net.offThxMig, DATA.net.shopPay, DATA.net.offPayMig];
+            const tnCur = netSegs4.reduce((s,g)=>s+g.cur,0);
+            const tnPrm = netSegs4.reduce((s,g)=>s+g.prm,0);
+            const tnPry = netSegs4.reduce((s,g)=>s+g.pry,0);
+            const tnTarget = netSegs4.reduce((s,g)=>s+g.target,0);
+            const tnMomD = tnCur - tnPrm; const tnMomPct = tnPrm ? (tnMomD/tnPrm*100) : 0;
+            const tnYoyPct = tnPry ? ((tnCur-tnPry)/tnPry*100) : 0;
+            const tnPlan   = netSegs4.reduce((s,g)=>s+g.plan,0);
+            const tnVsOp     = tnPlan   ? ((tnCur / tnPlan)   * 100) : null;
+            const tnVsTarget = tnTarget ? ((tnCur / tnTarget) * 100) : null;
+            const tnOpCell     = tnPlan   ? formatCurrency(tnPlan)   + ' <small>(' + tnVsOp.toFixed(1)     + '%)</small>' : '—';
+            const tnTargetCell = tnTarget ? formatCurrency(tnTarget) + ' <small>(' + tnVsTarget.toFixed(1) + '%)</small>' : '—';
+            netTableHtml += '<tr style="border-top:2px solid #000;font-weight:700;background:#F8F8FA"><td>Total Network</td><td>' + formatCurrency(tnCur) + '</td><td>' + formatCurrency(tnPrm) + '</td><td>' + formatCurrency(tnMomD) + '</td><td>' + getVarianceBadge(tnMomPct) + '</td><td>' + formatCurrency(tnPry) + '</td><td>' + getVarianceBadge(tnYoyPct) + '</td><td>' + tnOpCell + '</td><td>' + tnTargetCell + '</td></tr>';
+            document.getElementById('network-revenue-tbody').innerHTML = netTableHtml;
+
+            const totalCur = saasTotal + netTotal;
+            const totalPrm = Object.values(DATA.saas).reduce((s, seg) => s + seg.prm, 0) + Object.values(DATA.net).reduce((s, seg) => s + seg.prm, 0);
+            const totalPry = Object.values(DATA.saas).reduce((s, seg) => s + seg.pry, 0) + Object.values(DATA.net).reduce((s, seg) => s + seg.pry, 0);
+            const momDelta = totalCur - totalPrm;
+            const momDeltaPct = totalPrm ? ((momDelta / totalPrm) * 100) : 0;
+            const yoyDelta = totalCur - totalPry;
+            const yoyDeltaPct = totalPry ? ((yoyDelta / totalPry) * 100) : 0;
+            const vsOPPct  = DATA.opPlanTotal     ? ((totalCur / DATA.opPlanTotal)     * 100) : 0;
+            const vsTgtPct = DATA.targetPlanTotal ? ((totalCur / DATA.targetPlanTotal) * 100) : 0;
+
+            let combinedHtml = '<tr><td><strong>Total</strong></td><td><strong>' + formatCurrency(totalCur) + '</strong></td><td><strong>' + formatCurrency(totalPrm) + '</strong></td><td><strong>' + formatCurrency(momDelta) + '</strong></td><td><strong>' + getVarianceBadge(momDeltaPct) + '</strong></td><td><strong>' + formatCurrency(totalPry) + '</strong></td><td><strong>' + getVarianceBadge(yoyDeltaPct) + '</strong></td><td><strong>' + formatCurrency(DATA.opPlanTotal) + ' <small>(' + vsOPPct.toFixed(1) + '%)</small></strong></td><td><strong>' + formatCurrency(DATA.targetPlanTotal) + ' <small>(' + vsTgtPct.toFixed(1) + '%)</small></strong></td></tr>';
+            document.getElementById('combined-revenue-tbody').innerHTML = combinedHtml;
+        }
+
+        function renderGP() {
+            const S = DATA.gp.saas;
+            const N = DATA.gp.net;
+            const periods = ['cur', 'prm', 'pry'];
+
+            // KPI strip
+            const momGP  = S.gp.cur + N.gp.cur;
+            const prmGP  = S.gp.prm + N.gp.prm;
+            const pryGP  = S.gp.pry + N.gp.pry;
+            const totRev = S.grossRev.cur + N.grossRev.cur;
+            const gpPct  = totRev ? (momGP / totRev * 100) : 0;
+            const momSaasGpPct = S.grossRev.cur ? (S.gp.cur / S.grossRev.cur * 100) : 0;
+            const momNetGpPct  = N.grossRev.cur ? (N.gp.cur  / N.grossRev.cur  * 100) : 0;
+
+            let kpiHtml = '<div class="kpi-card"><div class="kpi-label">SaaS GP</div><div class="kpi-value">' + formatCurrency(S.gp.cur) + '</div><div style="margin-top:4px;font-size:12px;color:#666">' + momSaasGpPct.toFixed(1) + '% margin</div></div>';
+            kpiHtml += '<div class="kpi-card"><div class="kpi-label">Network GP</div><div class="kpi-value">' + formatCurrency(N.gp.cur) + '</div><div style="margin-top:4px;font-size:12px;color:#666">' + momNetGpPct.toFixed(1) + '% margin</div></div>';
+            kpiHtml += '<div class="kpi-card"><div class="kpi-label">Total GP</div><div class="kpi-value">' + formatCurrency(momGP) + '</div><div style="margin-top:4px;font-size:12px;color:#666">' + gpPct.toFixed(1) + '% margin</div></div>';
+            document.getElementById('gp-kpi').innerHTML = kpiHtml;
+
+            // Stacked bar + GP% line chart
+            destroyChart('chart-gp');
+            const periodLabels = [DATA.monthLabel, DATA.priorLabel, DATA.yearLabel];
+            const saasGpData  = [S.gp.cur, S.gp.prm, S.gp.pry];
+            const netGpData   = [N.gp.cur,  N.gp.prm,  N.gp.pry];
+            const totRevData  = [S.grossRev.cur + N.grossRev.cur, S.grossRev.prm + N.grossRev.prm, S.grossRev.pry + N.grossRev.pry];
+            const gpPctData   = totRevData.map((r, i) => r ? ((saasGpData[i] + netGpData[i]) / r * 100) : 0);
+            try {
+                charts['chart-gp'] = new Chart(document.getElementById('chart-gp'), {
+                    type: 'bar',
+                    data: {
+                        labels: periodLabels,
+                        datasets: [
+                            { label: 'SaaS GP',    data: saasGpData,  backgroundColor: '#C20075', stack: 'gp', yAxisID: 'y',  order: 2 },
+                            { label: 'Network GP', data: netGpData,   backgroundColor: '#480029', stack: 'gp', yAxisID: 'y',  order: 2 },
+                            { label: 'GP Margin %', data: gpPctData,  type: 'line', borderColor: '#6E6E73', backgroundColor: 'transparent',
+                              pointBackgroundColor: '#FFFFFF', pointBorderColor: '#6E6E73', pointBorderWidth: 2, pointRadius: 6,
+                              borderWidth: 2.5, yAxisID: 'y2', tension: 0.3, order: 1 }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { display: true, position: 'bottom' } },
+                        scales: {
+                            x: { stacked: true },
+                            y:  { stacked: true, beginAtZero: true, ticks: { callback: v => '$' + (v/1000).toLocaleString('en-US', {maximumFractionDigits: 0}) + 'k' } },
+                            y2: { position: 'right', beginAtZero: false, grid: { drawOnChartArea: false },
+                                  ticks: { callback: v => v.toFixed(1) + '%' }, suggestedMin: 40, suggestedMax: 100 }
+                        }
+                    },
+                plugins: [stackedTotalsPlugin]
+                });
+            } catch(e) { console.log('Chart.js not ready for GP chart'); }
+
+            // Bridge table rows helper
+            function gpRow(label, vals, style, isDeduction, isTotal, isSectionHeader, isPct) {
+                const tag = isTotal || isSectionHeader ? 'strong' : 'span';
+                const rowStyle = isSectionHeader ? 'background:#F8F8FA;font-weight:600;color:#000000;' : (isTotal ? 'border-top:2px solid #333;font-weight:700;' : '');
+                let cells = '';
+                vals.forEach(v => {
+                    let display;
+                    if (isPct) {
+                        display = v.toFixed(1) + '%';
+                    } else if (isDeduction) {
+                        display = v !== 0 ? '(' + formatCurrency(Math.abs(v)) + ')' : '—';
+                    } else {
+                        display = formatCurrency(v);
+                    }
+                    const color = isPct ? '#155724' : (isDeduction ? '#721c24' : 'inherit');
+                    cells += '<td style="text-align:right;color:' + color + '">' + display + '</td>';
+                });
+                return '<tr style="' + rowStyle + '"><td><' + tag + '>' + label + '</' + tag + '></td>' + cells + '</tr>';
+            }
+
+            const saasRev = [S.grossRev.cur, S.grossRev.prm, S.grossRev.pry];
+            const saasInc = [S.incentives.cur, S.incentives.prm, S.incentives.pry];
+            const saasFee = [S.shopifyFees.cur, S.shopifyFees.prm, S.shopifyFees.pry];
+            const saasHos = [S.hosting.cur, S.hosting.prm, S.hosting.pry];
+            const saasGP  = [S.gp.cur, S.gp.prm, S.gp.pry];
+            const saasGPP = saasGP.map((g, i) => saasRev[i] ? g / saasRev[i] * 100 : 0);
+
+            const netRev  = [N.grossRev.cur, N.grossRev.prm, N.grossRev.pry];
+            const netRS   = [N.revShare.cur, N.revShare.prm, N.revShare.pry];
+            const netCom  = [N.commissions.cur, N.commissions.prm, N.commissions.pry];
+            const netGP   = [N.gp.cur, N.gp.prm, N.gp.pry];
+            const netGPP  = netGP.map((g, i) => netRev[i] ? g / netRev[i] * 100 : 0);
+
+            const totGP   = [saasGP[0]+netGP[0], saasGP[1]+netGP[1], saasGP[2]+netGP[2]];
+            const totRev2 = [saasRev[0]+netRev[0], saasRev[1]+netRev[1], saasRev[2]+netRev[2]];
+            const totGPP  = totGP.map((g, i) => totRev2[i] ? g / totRev2[i] * 100 : 0);
+
+            let html = '';
+            html += gpRow('SaaS Revenue',                    saasRev,  '', false, false, true,  false);
+            html += gpRow('Less: Revenue Incentives & Discounts', saasInc, '', true,  false, false, false);
+            html += gpRow('Less: Shopify & Payment Fees',    saasFee,  '', true,  false, false, false);
+            html += gpRow('Less: Hosting Costs',             saasHos,  '', true,  false, false, false);
+            html += gpRow('SaaS Gross Profit',               saasGP,   '', false, true,  false, false);
+            html += gpRow('SaaS GP Margin %',                saasGPP,  '', false, false, false, true);
+            html += '<tr><td colspan="4" style="padding:6px 0"></td></tr>';
+            html += gpRow('Network Revenue',                 netRev,   '', false, false, true,  false);
+            html += gpRow('Less: Revenue Share',             netRS,    '', true,  false, false, false);
+            html += gpRow('Less: Commissions & Referrals',  netCom,   '', true,  false, false, false);
+            html += gpRow('Network Gross Profit',            netGP,    '', false, true,  false, false);
+            html += gpRow('Network GP Margin %',             netGPP,   '', false, false, false, true);
+            html += '<tr><td colspan="4" style="padding:8px 0;border-top:2px solid #333"></td></tr>';
+            html += gpRow('Total Gross Profit',              totGP,    '', false, true,  false, false);
+            html += gpRow('Total GP Margin %',               totGPP,   '', false, false, false, true);
+
+            document.getElementById('gp-tbody').innerHTML = html;
+        }
+
+                function renderEBITDA() {
+            const saasRev = Object.values(DATA.saas).reduce((s, seg) => s + seg.cur, 0);
+            const netRev = Object.values(DATA.net).reduce((s, seg) => s + seg.cur, 0);
+            const gpSaasCur = DATA.gp.saas.gp.cur;
+            const gpNetCur  = DATA.gp.net.gp.cur;
+            const totalOpEx = Object.values(DATA.opex).reduce((s, seg) => s + seg.cur, 0);
+            const adjEbitda = gpSaasCur + gpNetCur - totalOpEx;
+
+            let kpiHtml = '<div class="kpi-card"><div class="kpi-label">Gross Profit</div><div class="kpi-value">' + formatCurrency(gpSaasCur + gpNetCur) + '</div></div>';
+            kpiHtml += '<div class="kpi-card"><div class="kpi-label">Total OpEx</div><div class="kpi-value">' + formatCurrency(totalOpEx) + '</div></div>';
+            const ebitdaColor = adjEbitda >= 0 ? '#155724' : '#721c24';
+            kpiHtml += '<div class="kpi-card"><div class="kpi-label">Adj. EBITDA</div><div class="kpi-value" style="color: ' + ebitdaColor + '">' + formatCurrency(adjEbitda) + '</div></div>';
+            document.getElementById('ebitda-kpi').innerHTML = kpiHtml;
+
+            destroyChart('chart-ebitda');
+            try {
+                charts['chart-ebitda'] = new Chart(document.getElementById('chart-ebitda'), {
+                    type: 'bar',
+                    data: {
+                        labels: [DATA.monthLabel, DATA.priorLabel, DATA.yearLabel],
+                        datasets: [
+                            { label: 'Gross Profit', data: [gpSaasCur + gpNetCur, DATA.gp.saas.gp.prm + DATA.gp.net.gp.prm, DATA.gp.saas.gp.pry + DATA.gp.net.gp.pry], backgroundColor: '#C20075' },
+                            { label: 'Total OpEx', data: [totalOpEx, Object.values(DATA.opex).reduce((s, seg) => s + seg.prm, 0), Object.values(DATA.opex).reduce((s, seg) => s + seg.pry, 0)], backgroundColor: '#480029' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: true, position: 'bottom' } },
+                        scales: { x: { stacked: false }, y: { stacked: false } }
+                    },
+                plugins: [stackedTotalsPlugin]
+                });
+            } catch(e) {
+                console.log('Chart.js not ready for EBITDA chart');
+            }
+
+            let ebitdaTableHtml = '';
+            const ebitdaSegments = [
+                { key: 'gp', name: 'Gross Profit', cur: gpSaasCur + gpNetCur, prm: DATA.gp.saas.gp.prm + DATA.gp.net.gp.prm, pry: DATA.gp.saas.gp.pry + DATA.gp.net.gp.pry, plan: 0 },
+                { key: 'opex', name: 'Total OpEx', cur: totalOpEx, prm: Object.values(DATA.opex).reduce((s, seg) => s + seg.prm, 0), pry: Object.values(DATA.opex).reduce((s, seg) => s + seg.pry, 0), plan: Object.values(DATA.opex).reduce((s, seg) => s + seg.plan, 0) }
+            ];
+            for (let item of ebitdaSegments) {
+                const momDelta = item.cur - item.prm;
+                const momDeltaPct = item.prm ? ((momDelta / item.prm) * 100) : 0;
+                const yoyDelta = item.cur - item.pry;
+                const yoyDeltaPct = item.pry ? ((yoyDelta / item.pry) * 100) : 0;
+                const vsPlanPct = item.plan ? ((item.cur / item.plan) * 100) : 0;
+                ebitdaTableHtml += '<tr><td><strong>' + item.name + '</strong></td><td><strong>' + formatCurrency(item.cur) + '</strong></td><td><strong>' + formatCurrency(item.prm) + '</strong></td><td><strong>' + formatCurrency(momDelta) + '</strong></td><td><strong>' + getVarianceBadge(momDeltaPct) + '</strong></td><td><strong>' + formatCurrency(item.pry) + '</strong></td><td><strong>' + getVarianceBadge(yoyDeltaPct) + '</strong></td><td><strong>' + formatCurrency(item.plan) + '</strong></td><td><strong>' + vsPlanPct.toFixed(1) + '%</strong></td></tr>';
+            }
+            document.getElementById('ebitda-tbody').innerHTML = ebitdaTableHtml;
+        }
+
+        function render() {
+            const activeTab = document.querySelector('.tab-content.active');
+            if (activeTab.id === 'tab-revenue') renderRevenue();
+            else if (activeTab.id === 'tab-gp') renderGP();
+            else if (activeTab.id === 'tab-ebitda') renderEBITDA();
+        }
+
+        render();
+    </script>
+</body>
+</html>
